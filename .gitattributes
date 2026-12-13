@@ -1,0 +1,10 @@
+# Every text file is stored and checked out with LF, so the committed proto, the
+# recorded answers, the scripts, and mvnw keep their bytes on every checkout,
+# whatever a contributor's core.autocrlf says.
+* text=auto eol=lf
+
+# Windows' own batch launcher is the one file that needs CRLF.
+*.cmd text eol=crlf
+
+# The WebAssembly module is binary: never normalized, never diffed as text.
+*.wasm binary

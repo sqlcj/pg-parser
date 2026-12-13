@@ -1,0 +1,8 @@
+# Native libpg_query 18.1.0's ParseResult protobuf bytes, as hex, for every
+# FetchStmt count the module has to answer exactly. Recorded once by
+# AnswerRecorder.
+FETCH ALL FROM c	08a6fe0a12140a12c20c0f080110ffffffffffffffff7f1a0163
+fetch backward all in c1	08a6fe0a12150a13c20c10080210ffffffffffffffff7f1a026331
+MOVE FORWARD ALL FROM c	08a6fe0a12160a14c20c11080110ffffffffffffffff7f1a01632001
+MOVE BACKWARD ALL IN xc	08a6fe0a12170a15c20c12080210ffffffffffffffff7f1a0278632001
+FETCH 2147483647 FROM c	08a6fe0a12100a0ec20c0b080110ffffffff071a0163

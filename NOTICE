@@ -1,0 +1,106 @@
+pg-parser
+Copyright 2026 Ömer Said Çengel
+
+This product includes software developed as part of the sqlcj project
+(https://github.com/sqlcj), licensed under the Apache License, Version 2.0.
+
+================================================================================
+Third-party software in the WebAssembly module
+================================================================================
+
+src/main/wasm/pg_query.wasm is built from libpg_query 18.1.0 by module/build.sh
+and holds compiled third-party code. The list below is checked against the
+linker's own map, which module/link-report.sh groups by origin. Its share of the
+1,550,095 bytes the map accounts for is given with each part. The full license
+texts are in the licenses directory.
+
+libpg_query 18.1.0, its own sources  (320,604 bytes, 20.7%)
+    https://github.com/pganalyze/libpg_query
+    Copyright (c) 2015, Lukas Fittl
+    Copyright (c) 2016-2023, Duboce Labs, Inc. (pganalyze)
+    BSD 3-Clause License -- licenses/libpg_query-BSD-3-Clause.txt
+
+PostgreSQL 18.6, the sources libpg_query extracts into src/postgres
+                                    (1,132,090 bytes, 73.0%)
+    https://www.postgresql.org
+    Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group
+    Portions Copyright (c) 1994, The Regents of the University of California
+    PostgreSQL License -- licenses/PostgreSQL-License.txt
+
+upb and the protobuf mini-tables libpg_query generates from pg_query.proto
+                                    (53,805 bytes, 3.5%)
+    https://github.com/protocolbuffers/protobuf (upb), vendored by libpg_query
+    Copyright 2008 Google Inc. All rights reserved.
+    BSD 3-Clause License -- licenses/upb-BSD-3-Clause.txt
+
+wasi-libc 2e6fb9d8ee0c, as libc.a, libsetjmp.a, libwasi-emulated-getpid.a, and
+crt1-reactor.o                      (42,167 bytes, 2.7%)
+    https://github.com/WebAssembly/wasi-libc, shipped in wasi-sdk 34.0
+    Multi-licensed under the Apache License v2.0 with LLVM Exceptions, the
+    Apache License v2.0, and the MIT License
+        licenses/wasi-libc-LICENSE.txt
+        licenses/wasi-libc-LICENSE-APACHE-LLVM.txt
+        licenses/wasi-libc-LICENSE-APACHE.txt
+        licenses/wasi-libc-LICENSE-MIT.txt
+
+The LLVM Project 23.1.0 (llvm-project 895aa2c896ad), as
+libclang_rt.builtins.a               (118 bytes, 0.0%)
+    https://llvm.org, shipped in wasi-sdk 34.0
+    Apache License v2.0 with LLVM Exceptions
+        licenses/llvm-Apache-2.0-WITH-LLVM-exception.txt
+
+The following sources are compiled by module/build.sh but contribute no byte to
+the module, because the linker drops them: nothing in this build reaches them.
+Their licenses are kept so that the record of what the build compiles is
+complete.
+
+xxhash, vendored by libpg_query for fingerprinting  (0 bytes)
+    Copyright (C) 2012-2020 Yann Collet
+    BSD 2-Clause License -- licenses/xxhash-BSD-2-Clause.txt
+
+utf8_range, vendored inside upb                     (0 bytes)
+    Copyright (c) 2019 Yibo Cai; Copyright 2022 Google LLC
+    MIT License -- licenses/utf8_range-MIT.txt
+
+================================================================================
+Java classes generated from pg_query.proto
+================================================================================
+
+The classes in org.sqlcj.pgparser.nodes and the protobuf reader in
+org.sqlcj.pgparser.internal are not written by hand. The build generates them,
+with src/generator/java/org/sqlcj/pgparser/generator/NodeGenerator.java, from
+src/main/proto/pg_query.proto, which is libpg_query 18.1.0's own protobuf
+definition as module/build.sh installs it from the pinned archive. Every type,
+constant, and field name in them is that file's, so they are derived from it.
+
+libpg_query 18.1.0, protobuf/pg_query.proto
+    https://github.com/pganalyze/libpg_query
+    Copyright (c) 2015, Lukas Fittl
+    Copyright (c) 2016-2023, Duboce Labs, Inc. (pganalyze)
+    BSD 3-Clause License -- licenses/libpg_query-BSD-3-Clause.txt
+
+The names that file gives are PostgreSQL's own parse nodes, taken from the
+headers libpg_query extracts into src/postgres/include/nodes.
+    Portions Copyright (c) 1996-2026, PostgreSQL Global Development Group
+    Portions Copyright (c) 1994, The Regents of the University of California
+    PostgreSQL License -- licenses/PostgreSQL-License.txt
+
+================================================================================
+Third-party software this library depends on at run time
+================================================================================
+
+Chicory 1.7.5, which runs the module
+    https://github.com/dylibso/chicory
+    Apache License, Version 2.0 -- licenses/chicory-Apache-2.0.txt
+
+Chicory's build-time compiler turns the module into JVM bytecode during the
+build. The classes and the stripped meta module it emits are derived from
+src/main/wasm/pg_query.wasm and carry the licenses listed above.
+
+================================================================================
+Build-time toolchain, which ships nothing of its own in the module
+================================================================================
+
+The module is compiled and linked with wasi-sdk 34.0 (clang 23.1.0-wasi-sdk
+from llvm-project 895aa2c896ad). Apart from libclang_rt.builtins.a and
+wasi-libc, both listed above, no part of the toolchain is linked into it.

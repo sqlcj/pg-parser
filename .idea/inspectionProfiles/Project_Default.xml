@@ -1,0 +1,22 @@
+<component name="InspectionProjectProfileManager">
+  <profile version="1.0">
+    <option name="myName" value="Project Default" />
+    <!--
+      Spell checking runs everywhere but over the Recorded data scope, which
+      names pg_query.proto and the two recorded answer files. Those three are
+      copied or recorded byte for byte: the proto has to stay identical to the
+      pinned libpg_query archive's, the answers are native libpg_query's own
+      output, and none of them can carry a suppression comment.
+    -->
+    <inspection_tool class="SpellCheckingInspection" enabled="true" level="TYPO" enabled_by_default="true" editorAttributes="TYPO">
+      <scope name="Recorded data" level="TYPO" enabled="false" editorAttributes="TYPO">
+        <option name="processCode" value="true" />
+        <option name="processLiterals" value="true" />
+        <option name="processComments" value="true" />
+      </scope>
+      <option name="processCode" value="true" />
+      <option name="processLiterals" value="true" />
+      <option name="processComments" value="true" />
+    </inspection_tool>
+  </profile>
+</component>

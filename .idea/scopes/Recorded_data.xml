@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="Recorded data" pattern="file:src/main/proto/pg_query.proto||file:src/test/resources/org/sqlcj/pgparser/internal/*.tsv" />
+</component>

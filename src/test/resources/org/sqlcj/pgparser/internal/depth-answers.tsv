@@ -1,0 +1,12 @@
+# Native libpg_query 18.1.0's answers for the deepest inputs, recorded once by
+# AnswerRecorder. The key is the input ReferenceInputs builds, and the value is
+# Answer.describe(): either the length and SHA-256 of the ParseResult protobuf
+# message, or PostgreSQL's cursor position and message.
+chain:1000	ok 32852 bytes sha256 88a4e19effdbdd0cceffa3b38a6de1c89fabdfca34756cfac1c338361c362256
+chain:5000	error at 0: parse tree is nested too deeply to serialize to protobuf
+chain:10000	error at 0: parse tree is nested too deeply to serialize to protobuf
+chain:15000	error at 0: stack depth limit exceeded
+chain:20000	error at 0: stack depth limit exceeded
+chain:50000	error at 0: stack depth limit exceeded
+chain:100000	error at 0: stack depth limit exceeded
+parentheses:10000	error at 10004: memory exhausted at or near "("

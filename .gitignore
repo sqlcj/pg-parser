@@ -1,0 +1,23 @@
+# Maven's build output, both the library's and the acceptance project's, which
+# is built from a copy of acceptance outside this repository.
+/target/
+/acceptance/target/
+
+# The module build: the unpacked sources, the objects, the linker's map, and
+# the module before it is installed under src/main/wasm.
+/module/build/
+
+# The download cache module/build.sh and tools/build-reference.sh fill: the
+# pinned libpg_query and wasi-sdk archives and the unpacked wasi-sdk.
+/module/cache/
+
+# The Maven Wrapper downloads its own distribution; none of it is committed.
+/.mvn/wrapper/maven-wrapper.jar
+
+# IntelliJ IDEA's project files, which are one developer's own, except the two
+# settings the project shares: the inspection profile the code is inspected
+# with and the scope it names.
+/.idea/*
+!/.idea/inspectionProfiles/
+!/.idea/scopes/
+*.iml

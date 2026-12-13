@@ -1,0 +1,596 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>org.sqlcj</groupId>
+    <artifactId>pg-parser</artifactId>
+    <version>18.1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <name>pg-parser</name>
+    <description>PostgreSQL's own SQL parser for Java, as WebAssembly run by Chicory</description>
+    <url>https://github.com/sqlcj/pg-parser</url>
+
+    <licenses>
+        <license>
+            <name>The Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+            <comments>This library's own code, and the classes generated from pg_query.proto</comments>
+        </license>
+        <license>
+            <name>BSD 3-Clause License</name>
+            <url>https://raw.githubusercontent.com/pganalyze/libpg_query/18.1.0/LICENSE</url>
+            <distribution>repo</distribution>
+            <comments>libpg_query and upb, compiled into the WebAssembly module and its proto</comments>
+        </license>
+        <license>
+            <name>The PostgreSQL License</name>
+            <url>https://www.postgresql.org/about/licence/</url>
+            <distribution>repo</distribution>
+            <comments>The PostgreSQL sources compiled into the WebAssembly module</comments>
+        </license>
+    </licenses>
+
+    <organization>
+        <name>sqlcj</name>
+        <url>https://github.com/sqlcj</url>
+    </organization>
+
+    <developers>
+        <developer>
+            <name>Ömer Said Çengel</name>
+            <organization>sqlcj</organization>
+            <organizationUrl>https://github.com/sqlcj</organizationUrl>
+        </developer>
+    </developers>
+
+    <scm>
+        <connection>scm:git:https://github.com/sqlcj/pg-parser.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/sqlcj/pg-parser.git</developerConnection>
+        <url>https://github.com/sqlcj/pg-parser</url>
+    </scm>
+
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <chicory.version>1.7.5</chicory.version>
+        <jspecify.version>1.0.1</jspecify.version>
+        <!--
+            Error Prone 2.43.0 and later are compiled for Java 21 and do not
+            run on JDK 17, which this build's minimum is, so 2.42.0 is the last
+            release usable here. NullAway runs as one of its checks.
+        -->
+        <errorprone.version>2.42.0</errorprone.version>
+        <nullaway.version>0.14.4</nullaway.version>
+        <spotless.plugin.version>3.10.2</spotless.plugin.version>
+        <spotless.eclipse.version>4.40</spotless.eclipse.version>
+        <spotless.java.config>${project.basedir}/config/eclipse-java-formatter.xml</spotless.java.config>
+        <junit.version>6.1.2</junit.version>
+        <exec.plugin.version>3.8.0</exec.plugin.version>
+        <!--
+            The committed WebAssembly module. module/build.sh writes it, and
+            the Chicory compiler plugin reads it at generate-sources, so the
+            build needs no wasi-sdk and no C compiler.
+        -->
+        <module.file>${project.basedir}/src/main/wasm/pg_query.wasm</module.file>
+        <!--
+            The pinned release's own pg_query.proto, which module/build.sh
+            installs from the archive and compares against it, and the one Java
+            source file that reads it. The JDK's source launcher runs that file,
+            so generating the tree needs no build-tool module.
+        -->
+        <proto.file>${project.basedir}/src/main/proto/pg_query.proto</proto.file>
+        <generator.file>${project.basedir}/src/generator/java/org/sqlcj/pgparser/generator/NodeGenerator.java</generator.file>
+        <generated.nodes.directory>${project.build.directory}/generated-sources/pg-query</generated.nodes.directory>
+        <generated.encoder.directory>${project.build.directory}/generated-test-sources/pg-query</generated.encoder.directory>
+        <!--
+            The java command of the JDK that runs Maven, which the windows
+            profile below gives its own name.
+        -->
+        <java.launcher>${java.home}/bin/java</java.launcher>
+    </properties>
+
+    <dependencies>
+        <!--
+            Chicory is the only runtime dependency. The wasi artifact brings
+            Chicory's runtime, wasm, and log artifacts with it.
+        -->
+        <dependency>
+            <groupId>com.dylibso.chicory</groupId>
+            <artifactId>wasi</artifactId>
+            <version>${chicory.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.dylibso.chicory</groupId>
+            <artifactId>annotations</artifactId>
+            <version>${chicory.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <!--
+            The nullness of the public API, stated with JSpecify and read by
+            NullAway. The annotations are needed to compile and to read the
+            Javadoc, not to run, so the module requires them statically and
+            Chicory stays the only run-time dependency.
+        -->
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+            <version>${jspecify.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!--
+            The notices the jar and the sources jar carry, because the library
+            redistributes the compiled module and classes generated from
+            pg_query.proto. There is no src/main/resources: the module is
+            compiled by the Chicory plugin, not carried as a resource.
+        -->
+        <resources>
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>${project.basedir}/licenses</directory>
+                <targetPath>META-INF/licenses</targetPath>
+            </resource>
+        </resources>
+
+        <plugins>
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.plugin.version}</version>
+                <configuration>
+                    <java>
+                        <!--
+                            Only this repository's own sources. The classes and
+                            the module loader that the Chicory compiler plugin
+                            generates under target are not formatted.
+                        -->
+                        <includes>
+                            <include>src/main/java/**/*.java</include>
+                            <include>src/test/java/**/*.java</include>
+                            <include>src/generator/java/**/*.java</include>
+                            <include>acceptance/src/main/java/**/*.java</include>
+                        </includes>
+                        <eclipse>
+                            <version>${spotless.eclipse.version}</version>
+                            <file>${spotless.java.config}</file>
+                        </eclipse>
+                        <removeUnusedImports/>
+                        <importOrder>
+                            <order>module |,jakarta|javax|java,\#</order>
+                        </importOrder>
+                        <forbidWildcardImports/>
+                        <trimTrailingWhitespace/>
+                        <endWithNewline/>
+                    </java>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>spotless-check</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec.plugin.version}</version>
+                <executions>
+                    <!--
+                        PostgreSQL's parse tree as Java source: the records, the
+                        enums, and the protobuf reader, written from
+                        pg_query.proto by the JDK's source launcher.
+                    -->
+                    <execution>
+                        <id>generate-nodes</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>${java.launcher}</executable>
+                            <arguments>
+                                <argument>${generator.file}</argument>
+                                <argument>${proto.file}</argument>
+                                <argument>${generated.nodes.directory}</argument>
+                                <argument>main</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                    <!--
+                        The writer, which only a test uses, to show that the
+                        records hold exactly what libpg_query wrote.
+                    -->
+                    <execution>
+                        <id>generate-encoder</id>
+                        <phase>generate-test-sources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <executable>${java.launcher}</executable>
+                            <arguments>
+                                <argument>${generator.file}</argument>
+                                <argument>${proto.file}</argument>
+                                <argument>${generated.encoder.directory}</argument>
+                                <argument>test</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.9.0</version>
+                <executions>
+                    <execution>
+                        <id>add-generated-nodes</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>add-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${generated.nodes.directory}</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>add-generated-encoder</id>
+                        <phase>generate-test-sources</phase>
+                        <goals>
+                            <goal>add-test-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${generated.encoder.directory}</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                    <!--
+                        The generator itself, so that it is compiled under the
+                        same checks as everything else and an IDE reads it as
+                        source. The source launcher still runs the file above.
+                    -->
+                    <execution>
+                        <id>add-generator</id>
+                        <phase>generate-test-sources</phase>
+                        <goals>
+                            <goal>add-test-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>${project.basedir}/src/generator/java</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>com.dylibso.chicory</groupId>
+                <artifactId>chicory-compiler-maven-plugin</artifactId>
+                <version>${chicory.version}</version>
+                <configuration>
+                    <name>org.sqlcj.pgparser.internal.PgQueryModule</name>
+                    <wasmFile>${module.file}</wasmFile>
+                    <!--
+                        The grammar's own base_yyparse is larger than a JVM
+                        method may be, so it stays in Chicory's interpreter and
+                        the build records it instead of failing.
+                    -->
+                    <interpreterFallback>WARN</interpreterFallback>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>compile-module</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>compile</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!--
+                Every javac lint warning is an error, and Error Prone's default
+                checks run over this repository's own sources and over the tree
+                generated from pg_query.proto. NullAway reads the nullness the
+                three packages state with JSpecify.
+
+                Error Prone reflects on javac's own internals, which
+                .mvn/jvm.config opens to it. A JDK older than 17.0.19 or
+                21.0.8 cannot run NullAway's JSpecify mode and fails the build;
+                README says so.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.15.0</version>
+                <configuration>
+                    <release>17</release>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>com.google.errorprone</groupId>
+                            <artifactId>error_prone_core</artifactId>
+                            <version>${errorprone.version}</version>
+                        </path>
+                        <path>
+                            <groupId>com.uber.nullaway</groupId>
+                            <artifactId>nullaway</artifactId>
+                            <version>${nullaway.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>default-compile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <arg>-Xlint:all</arg>
+                                <arg>-Werror</arg>
+                                <arg>-XDcompilePolicy=simple</arg>
+                                <arg>--should-stop=ifError=FLOW</arg>
+                                <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                                <!--
+                                    Chicory's own plugin writes
+                                    PgQueryModule.java, which is a third-party
+                                    generator's output this repository cannot
+                                    change, so Error Prone leaves it alone; it
+                                    still compiles under -Xlint:all -Werror.
+                                -->
+                                <arg>-Xplugin:ErrorProne -XepExcludedPaths:.*/generated-sources/chicory-compiler/.* -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:JSpecifyMode=true</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <arg>-Xlint:all</arg>
+                                <arg>-Werror</arg>
+                                <arg>-XDcompilePolicy=simple</arg>
+                                <arg>--should-stop=ifError=FLOW</arg>
+                                <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                                <!--
+                                    NullAway states the published nullness, and
+                                    the tests pass null on purpose, so it runs
+                                    over the main sources only.
+                                -->
+                                <arg>-Xplugin:ErrorProne -Xep:NullAway:OFF -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:JSpecifyMode=true</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.8.1</version>
+                <executions>
+                    <!--
+                        The class-loader and jar-content checks read the built
+                        jar and the jars it needs at run time from disk.
+                    -->
+                    <execution>
+                        <id>copy-runtime-dependencies</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>runtime</includeScope>
+                            <outputDirectory>${project.build.directory}/runtime-jars</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.6</version>
+                <!--
+                    No -Xss here: the library's own thread carries the stack
+                    the module's own depth limits need.
+                -->
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>3.5.6</version>
+                <configuration>
+                    <!--
+                        The integration checks read the built jar from disk and
+                        load it themselves, as an application that puts it on
+                        its class path does, so this library must not already
+                        be a resolved module of the JVM running them: a module
+                        in the boot layer is reachable through every built-in
+                        loader, the platform loader included, and two class
+                        loaders would then answer with one class.
+                    -->
+                    <useModulePath>false</useModulePath>
+                    <systemPropertyVariables>
+                        <pgparser.jar>${project.build.directory}/${project.build.finalName}.jar</pgparser.jar>
+                        <pgparser.runtimeJars>${project.build.directory}/runtime-jars</pgparser.runtimeJars>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>integration-test</id>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!--
+            The same JDK, named as Windows names it. Everything else about the
+            build is the same on every operating system.
+        -->
+        <profile>
+            <id>windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <java.launcher>${java.home}/bin/java.exe</java.launcher>
+            </properties>
+        </profile>
+
+        <!--
+            The release build: the sources and Javadoc jars, a signature for
+            every artifact, and the bundle the Central Portal takes. Nothing
+            here uploads anything unless central.skipUpload is turned off, and
+            no key material is configured; both come from outside the
+            repository.
+        -->
+        <profile>
+            <id>release</id>
+            <properties>
+                <central.skipUpload>true</central.skipUpload>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.4.0</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.12.0</version>
+                        <configuration>
+                            <!-- The reader, the writer, and the module entry are no API. -->
+                            <excludePackageNames>org.sqlcj.pgparser.internal</excludePackageNames>
+                            <!--
+                                Every check: each generated record documents
+                                every component it holds.
+                            -->
+                            <doclint>all</doclint>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>attach-javadoc</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>false</autoPublish>
+                            <skipUpload>${central.skipUpload}</skipUpload>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Builds the native reference program from the unpatched archive with
+            libpg_query's own Makefile and compares every answer with it. This
+            profile is the only part of the build that needs a C compiler.
+        -->
+        <profile>
+            <id>reference</id>
+            <properties>
+                <reference.dir>${project.build.directory}/reference</reference.dir>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>build-native-reference</id>
+                                <phase>generate-test-resources</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>${project.basedir}/tools/build-reference.sh</executable>
+                                    <arguments>
+                                        <argument>${reference.dir}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <pgparser.reference.program>${reference.dir}/pg_parser_reference</pgparser.reference.program>
+                                <pgparser.reference.regress>${reference.dir}/postgres_regress</pgparser.reference.regress>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

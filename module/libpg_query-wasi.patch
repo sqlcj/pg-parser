@@ -1,0 +1,87 @@
+--- a/src/postgres/include/c.h
++++ b/src/postgres/include/c.h
+@@ -1343,8 +1343,11 @@
+  * setjmp.  We now support the case only on Windows.  However, it seems
+  * that MinGW-64 has some longstanding issues in its setjmp support,
+  * so on that toolchain we cheat and use gcc's builtins.
++ *
++ * WASI has no sigsetjmp either, and wasi-sdk's libsetjmp provides plain
++ * setjmp/longjmp, so the same mapping applies there.
+  */
+-#ifdef WIN32
++#if defined(WIN32) || defined(__wasi__)
+ #ifdef __MINGW64__
+ typedef intptr_t sigjmp_buf[5];
+ #define sigsetjmp(x,y) __builtin_setjmp(x)
+@@ -1354,7 +1357,7 @@
+ #define sigsetjmp(x,y) setjmp(x)
+ #define siglongjmp longjmp
+ #endif							/* __MINGW64__ */
+-#endif							/* WIN32 */
++#endif							/* WIN32 || __wasi__ */
+ 
+ /* /port compatibility functions */
+ #include "port.h"
+--- a/src/pg_query.c
++++ b/src/pg_query.c
+@@ -200,6 +200,16 @@
+ 
+ 		pthread_attr_destroy(&attr);
+ 	}
++#elif defined(__wasi__)
++	{
++		/*
++		 * wasm-ld places the shadow stack in linear memory and defines
++		 * __stack_low as its lowest addressable byte.
++		 */
++		extern unsigned char __stack_low;
++
++		pg_query_lowest_stackaddr = (char *) &__stack_low;
++	}
+ #endif
+ 
+ 	return pg_query_lowest_stackaddr;
+--- a/src/postgres/src_port_strerror.c
++++ b/src/postgres/src_port_strerror.c
+@@ -160,8 +160,10 @@
+ 			return "EFAULT";
+ 		case EFBIG:
+ 			return "EFBIG";
++#ifdef EHOSTDOWN
+ 		case EHOSTDOWN:
+ 			return "EHOSTDOWN";
++#endif
+ 		case EHOSTUNREACH:
+ 			return "EHOSTUNREACH";
+ 		case EIDRM:
+--- a/src/postgres/include/nodes/parsenodes.h
++++ b/src/postgres/include/nodes/parsenodes.h
+@@ -3424,13 +3424,28 @@
+ 	FETCH_RELATIVE,
+ } FetchDirection;
+ 
++/*
++ * A C long is 32 bits wide on wasm32, so LONG_MAX there is 2147483647, which
++ * SignedIconst also lets "FETCH 2147483647" ask for.  pg_query.proto declares
++ * how_many as int64 and a 64-bit build writes 9223372036854775807 for ALL, so
++ * under WASI the field and the sentinel are widened to 64 bits.  Nothing else
++ * changes: every other FETCH count comes from an int.
++ */
++#ifdef __wasi__
++#define FETCH_ALL	PG_INT64_MAX
++#else
+ #define FETCH_ALL	LONG_MAX
++#endif
+ 
+ typedef struct FetchStmt
+ {
+ 	NodeTag		type;
+ 	FetchDirection direction;	/* see above */
++#ifdef __wasi__
++	int64		howMany;		/* number of rows, or position argument */
++#else
+ 	long		howMany;		/* number of rows, or position argument */
++#endif
+ 	char	   *portalname;		/* name of portal (cursor) */
+ 	bool		ismove;			/* true if MOVE */
+ } FetchStmt;
