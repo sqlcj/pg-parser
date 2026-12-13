@@ -1,7 +1,5 @@
-# Maven's build output, both the library's and the acceptance project's, which
-# is built from a copy of acceptance outside this repository.
+# Maven's build output.
 /target/
-/acceptance/target/
 
 # The module build: the unpacked sources, the objects, the linker's map, and
 # the module before it is installed under src/main/wasm.

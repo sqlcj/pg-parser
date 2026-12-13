@@ -167,7 +167,6 @@
                             <include>src/main/java/**/*.java</include>
                             <include>src/test/java/**/*.java</include>
                             <include>src/generator/java/**/*.java</include>
-                            <include>acceptance/src/main/java/**/*.java</include>
                         </includes>
                         <eclipse>
                             <version>${spotless.eclipse.version}</version>
