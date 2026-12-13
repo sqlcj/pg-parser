@@ -14,10 +14,6 @@
 # The Maven Wrapper downloads its own distribution; none of it is committed.
 /.mvn/wrapper/maven-wrapper.jar
 
-# IntelliJ IDEA's project files, which are one developer's own, except the two
-# settings the project shares: the inspection profile the code is inspected
-# with and the scope it names.
-/.idea/*
-!/.idea/inspectionProfiles/
-!/.idea/scopes/
+# IntelliJ IDEA's project files, which are each developer's own.
+/.idea/
 *.iml
