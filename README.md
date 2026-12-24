@@ -1,51 +1,109 @@
 # pg-parser
 
-PostgreSQL's own SQL parser for Java, with no native code and no server.
+[![Build](https://github.com/sqlcj/pg-parser/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/sqlcj/pg-parser/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Java 17+](https://img.shields.io/badge/Java-17%2B-blue)](#install)
 
-`pg-parser` reads SQL with PostgreSQL 18's grammar and answers with PostgreSQL's
-own parse tree, its statement boundaries, or its tokens. It is
-[libpg_query](https://github.com/pganalyze/libpg_query) 18.1.0 — PostgreSQL's
-parser, extracted and kept buildable on its own — compiled to WebAssembly and
-run inside the JVM by [Chicory](https://github.com/dylibso/chicory). There is no
-JNI library, no process to start, and no database to connect to.
-
-> This project is not made, maintained, or endorsed by pganalyze or by the
-> PostgreSQL Global Development Group. It builds on libpg_query, which pganalyze
-> maintains, and on PostgreSQL's own sources; both are credited in `NOTICE`.
-
-## Coordinates
-
-```xml
-<dependency>
-    <groupId>org.sqlcj</groupId>
-    <artifactId>pg-parser</artifactId>
-    <version>18.1.0</version>
-</dependency>
-```
-
-```kotlin
-implementation("org.sqlcj:pg-parser:18.1.0")
-```
-
-Java 17 or later. [Chicory](https://github.com/dylibso/chicory) is the only
-dependency it brings, and it brings no native library of its own.
-
-## Usage
-
-One `PgParser` owns one parser and the thread it runs on, so it is built once
-and used for as long as SQL has to be read:
+PostgreSQL's own SQL parser for Java, with no native code and no server. You give
+it SQL, and it gives you PostgreSQL's parse tree:
 
 ```java
 import org.sqlcj.pgparser.PgParser;
 import org.sqlcj.pgparser.nodes.*;
 
 try (PgParser parser = new PgParser()) {
-    ParseResult result = parser.parse("SELECT id, name FROM users WHERE id = $1");
+    ParseResult result = parser.parse("SELECT * FROM users");
 
     SelectStmt select = (SelectStmt) result.stmts().get(0).stmt();
-    RangeVar from = (RangeVar) select.fromClause().get(0);
+    RangeVar table = (RangeVar) select.fromClause().get(0);
 
-    System.out.println(from.relname());                 // users
+    System.out.println(table.relname());    // users
+}
+```
+
+> This project is not made, maintained, or endorsed by pganalyze or by the
+> PostgreSQL Global Development Group. It builds on libpg_query, which pganalyze
+> maintains, and on PostgreSQL's own sources; both are credited in `NOTICE`.
+
+## Why pg-parser
+
+- **PostgreSQL's real grammar:**
+  [libpg_query](https://github.com/pganalyze/libpg_query) 18.1.0, which is
+  PostgreSQL 18's parser, not a rewrite.
+- **Pure JVM:** no native library, no process, no database. It is WebAssembly run
+  by [Chicory](https://github.com/dylibso/chicory).
+- **A typed tree:** one Java record for each of PostgreSQL's 271 kinds of node.
+- **PostgreSQL's own errors:** its message and its position, unchanged.
+- **Statements and tokens too:** split a script, or scan SQL for its tokens.
+- **Compared with native libpg_query:** over libpg_query's own regression SQL.
+
+## Install
+
+You need Java 17 or later. pg-parser is not published yet: until version 18.1.0,
+first build it from source. The build needs JDK 17.0.19 or later, or JDK 21.0.8 or
+later:
+
+```sh
+git clone https://github.com/sqlcj/pg-parser.git
+cd pg-parser
+./mvnw install -DskipTests
+```
+
+This puts pg-parser in your local Maven repository. Then add it to your project.
+
+Maven:
+
+```xml
+<dependency>
+    <groupId>org.sqlcj</groupId>
+    <artifactId>pg-parser</artifactId>
+    <version>18.1.0-SNAPSHOT</version>
+</dependency>
+```
+
+Gradle, which must also look in your local Maven repository until the release:
+
+```kotlin
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
+dependencies {
+    implementation("org.sqlcj:pg-parser:18.1.0-SNAPSHOT")
+}
+```
+
+Chicory is the only dependency pg-parser brings.
+
+## Usage
+
+One `PgParser` owns one parser and the thread it runs on, so build it once and use
+it for as long as you have SQL to read.
+
+It gives three answers:
+
+```java
+import org.sqlcj.pgparser.*;
+import org.sqlcj.pgparser.nodes.*;
+
+try (PgParser parser = new PgParser()) {
+    // The tree, for one statement or many.
+    ParseResult tree = parser.parse("SELECT name FROM users WHERE id = $1; SELECT 2");
+    System.out.println(tree.stmts().size());    // 2
+
+    // Where each statement is, found by the scanner alone, so that a statement
+    // the parser rejects is still located.
+    for (StatementLocation statement : parser.split("SELECT 1; SELECT 2")) {
+        System.out.println(statement.location() + "+" + statement.length());
+        // 0+8, then 9+9
+    }
+
+    // The tokens, keywords among them.
+    for (ScanToken token : parser.scan("SELECT 1").tokens()) {
+        System.out.println(token.token() + " " + token.keywordKind());
+        // SELECT RESERVED_KEYWORD, then ICONST NO_KEYWORD
+    }
 }
 ```
 
@@ -56,35 +114,17 @@ field PostgreSQL writes is there and nothing is invented. `package-info` in
 `org.sqlcj.pgparser.nodes` says what a `null`, an empty list, an enum, and an
 unsigned field mean.
 
-Three answers:
-
-```java
-try (PgParser parser = new PgParser()) {
-    // The tree, for one statement or many.
-    ParseResult tree = parser.parse("SELECT 1; SELECT 2");
-
-    // Where each statement is, found by the scanner alone, so that a statement
-    // the parser rejects is still located.
-    for (StatementLocation statement : parser.split("SELECT 1; SELECT 2")) {
-        System.out.println(statement.location() + "+" + statement.length());
-    }
-
-    // The tokens, keywords among them.
-    for (ScanToken token : parser.scan("SELECT 1").tokens()) {
-        System.out.println(token.token() + " " + token.keywordKind());
-    }
-}
-```
-
 SQL PostgreSQL rejects is a `PgParserException` carrying PostgreSQL's own
 message and cursor position, neither changed nor added to:
 
 ```java
-try {
+import org.sqlcj.pgparser.*;
+
+try (PgParser parser = new PgParser()) {
     parser.parse("SELECT FROM");
 } catch (PgParserException e) {
-    e.getMessage();        // syntax error at end of input
-    e.cursorPosition();    // 12
+    System.out.println(e.getMessage());        // syntax error at end of input
+    System.out.println(e.cursorPosition());    // 12
 }
 ```
 
@@ -119,18 +159,10 @@ library can be collected.
 ## Versioning
 
 The version names the libpg_query release, and so the PostgreSQL grammar, the
-library reads SQL with: `18.1.0` is libpg_query 18.1.0. A fix of this library's
-own on the same grammar adds a fourth number, `18.1.0.1`, which Maven and Gradle
-order between `18.1.0` and `18.1.1`.
-
-## Licenses
-
-This library's own code is Apache-2.0 (`LICENSE`). The jar carries the compiled
-module and classes generated from `pg_query.proto`, so it redistributes
-third-party code: libpg_query and upb under BSD-3-Clause, PostgreSQL's sources
-under the PostgreSQL License, and parts of wasi-libc and LLVM. `NOTICE` names
-every part with its share of the module, and `licenses/` holds the full texts;
-the jar carries both under `META-INF`.
+library reads SQL with: `18.1.0` is libpg_query 18.1.0. libpg_query is
+PostgreSQL's parser, extracted and kept buildable on its own. A fix of this
+library's own on the same grammar adds a fourth number, `18.1.0.1`, which Maven
+and Gradle order between `18.1.0` and `18.1.1`.
 
 ## Building
 
@@ -163,3 +195,12 @@ and over any file of statements named with `-Dpgparser.reference.statements`:
 ```sh
 ./mvnw verify -Preference
 ```
+
+## Licenses
+
+This library's own code is Apache-2.0 (`LICENSE`). The jar carries the compiled
+module and classes generated from `pg_query.proto`, so it redistributes
+third-party code: libpg_query and upb under BSD-3-Clause, PostgreSQL's sources
+under the PostgreSQL License, and parts of wasi-libc and LLVM. `NOTICE` names
+every part with its share of the module, and `licenses/` holds the full texts;
+the jar carries both under `META-INF`.
