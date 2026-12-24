@@ -196,6 +196,11 @@ and over any file of statements named with `-Dpgparser.reference.statements`:
 ./mvnw verify -Preference
 ```
 
+## Contributing
+
+Bug reports, ideas, and pull requests are welcome.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to build and test pg-parser.
+
 ## Licenses
 
 This library's own code is Apache-2.0 (`LICENSE`). The jar carries the compiled
