@@ -6,7 +6,7 @@
 
     <groupId>org.sqlcj</groupId>
     <artifactId>pg-parser</artifactId>
-    <version>18.1.0-SNAPSHOT</version>
+    <version>18.1.0</version>
     <packaging>jar</packaging>
 
     <name>pg-parser</name>
@@ -492,6 +492,41 @@
                                 <goals>
                                     <goal>jar-no-fork</goal>
                                 </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!--
+                        The notices again, for the Javadoc jar, which documents
+                        classes generated from pg_query.proto and does not
+                        carry the project's resources.
+                    -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <version>3.4.0</version>
+                        <executions>
+                            <execution>
+                                <id>copy-javadoc-notices</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.directory}/reports/apidocs/META-INF</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.basedir}</directory>
+                                            <includes>
+                                                <include>LICENSE</include>
+                                                <include>NOTICE</include>
+                                            </includes>
+                                        </resource>
+                                        <resource>
+                                            <directory>${project.basedir}/licenses</directory>
+                                            <targetPath>licenses</targetPath>
+                                        </resource>
+                                    </resources>
+                                </configuration>
                             </execution>
                         </executions>
                     </plugin>
