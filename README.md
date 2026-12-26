@@ -1,6 +1,7 @@
 # pg-parser
 
 [![Build](https://github.com/sqlcj/pg-parser/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/sqlcj/pg-parser/actions/workflows/build.yml)
+[![Maven Central](https://img.shields.io/maven-central/v/org.sqlcj/pg-parser?label=Maven%20Central)](https://central.sonatype.com/artifact/org.sqlcj/pg-parser)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Java 17+](https://img.shields.io/badge/Java-17%2B-blue)](#install)
 
@@ -39,17 +40,7 @@ try (PgParser parser = new PgParser()) {
 
 ## Install
 
-You need Java 17 or later. pg-parser is not published yet: until version 18.1.0,
-first build it from source. The build needs JDK 17.0.19 or later, or JDK 21.0.8 or
-later:
-
-```sh
-git clone https://github.com/sqlcj/pg-parser.git
-cd pg-parser
-./mvnw install -DskipTests
-```
-
-This puts pg-parser in your local Maven repository. Then add it to your project.
+You need Java 17 or later.
 
 Maven:
 
@@ -57,20 +48,15 @@ Maven:
 <dependency>
     <groupId>org.sqlcj</groupId>
     <artifactId>pg-parser</artifactId>
-    <version>18.1.0-SNAPSHOT</version>
+    <version>18.1.0</version>
 </dependency>
 ```
 
-Gradle, which must also look in your local Maven repository until the release:
+Gradle:
 
 ```kotlin
-repositories {
-    mavenLocal()
-    mavenCentral()
-}
-
 dependencies {
-    implementation("org.sqlcj:pg-parser:18.1.0-SNAPSHOT")
+    implementation("org.sqlcj:pg-parser:18.1.0")
 }
 ```
 
